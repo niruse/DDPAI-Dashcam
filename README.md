@@ -179,6 +179,12 @@ attributes of `binary_sensor.<camera>_rtsp_live_video`. Port 8565 (not Proof's 8
 integrations can feed one NVR from the same box. Video only, H.264, passed through exactly as the
 dashcam encodes it.
 
+> **Set a user name and password.** The RTSP server listens on your whole network, because an
+> NVR is another machine. Without a login, any device on the network can watch the cameras
+> while they are live. Set both under **Configure → RTSP / NVR** and give the NVR the same
+> ones. While RTSP is on without them, Home Assistant shows a notice under
+> **Settings → System → Repairs** and the log has a warning.
+
 **Triggers** (only in *only when triggered*):
 
 - **Events** — the device events you pick (collision, parking collision and a new urgent clip by

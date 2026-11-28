@@ -82,7 +82,7 @@
           "rtsp_camera": "Both: each camera gets its own address; while live they take turns.",
           "rtsp_alerts": "Only in 'only when triggered'. Events arrive with the poll, so live video starts up to one poll interval after the event.",
           "rtsp_port": "Not 8564 if the Proof Plus integration also serves RTSP on this box.",
-          "rtsp_username": "Leave empty for no login."
+          "rtsp_username": "Leave both empty for no login — then any device on your network can watch the stream. If set, the NVR needs them too."
         }
       }
     }
@@ -406,6 +406,12 @@
         "high_temperature": "High temperature",
         "low_battery": "Low battery"
       }
+    }
+  },
+  "issues": {
+    "rtsp_no_login": {
+      "title": "RTSP is on without a login",
+      "description": "The DDPAI RTSP stream is on (port {port}) with no user name and password, so any device on your network can watch the cameras while they are live.\n\nSet a user name and password under **Configure → RTSP / NVR** and give the same ones to your NVR, or switch RTSP off. This notice goes away once you do."
     }
   }
 }
