@@ -50,7 +50,9 @@ async def async_get_config_entry_diagnostics(
     coordinator = entry.runtime_data
     return {
         "entry": async_redact_data(dict(entry.data), TO_REDACT),
-        "options": dict(entry.options),
+        # the options hold the RTSP login since 0.3.1: it does not go into a download
+        "options": async_redact_data(dict(entry.options), {"rtsp_username", "rtsp_password"}),
+        "rtsp_login": coordinator.rtsp.login_summary if coordinator.rtsp is not None else None,
         "session_timeout": coordinator.client.session_timeout,
         "cameras": async_redact_data(coordinator.data or {}, TO_REDACT),
         "other_devices": async_redact_data(coordinator.other_devices, TO_REDACT),
