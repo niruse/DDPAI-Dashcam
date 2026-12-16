@@ -50,6 +50,8 @@ class TripLog:
         # first. Kept as measured, so another speed limit only judges them again.
         self._drives: dict[str, list[dict[str, Any]]] = {}
         self._trips: dict[str, list[dict[str, Any]]] = {}
+        # The cameras whose earlier trips were taken from the history.
+        self._filled: set[str] = set()
         self._recorders: dict[str, Recorder] = {}
         self._speeds: dict[str, list[list[float]]] = {}
         self._read_at: dict[str, float] = {}
@@ -63,6 +65,7 @@ class TripLog:
         stored = await self._store.async_load()
         if isinstance(stored, dict):
             self._drives = stored.get("drives") or {}
+            self._filled = set(stored.get("filled") or [])
             current, parked = stored.get("current") or {}, stored.get("parked") or {}
             for uuid in {*current, *parked}:
                 self._recorders[uuid] = Recorder(current.get(uuid), parked.get(uuid))
@@ -78,7 +81,7 @@ class TripLog:
 
             stream.add_sink(_sink)
             self._unsubs.append(lambda stream=stream, sink=_sink: stream.remove_sink(sink))
-            if uuid not in self._drives:
+            if uuid not in self._filled:
                 self._coordinator.config_entry.async_create_background_task(
                     self._hass, self._async_backfill(uuid), f"{DOMAIN} trips so far {uuid}"
                 )
@@ -96,6 +99,7 @@ class TripLog:
     def _stored(self) -> dict[str, Any]:
         return {
             "drives": self._drives,
+            "filled": sorted(self._filled),
             "current": {u: r.current for u, r in self._recorders.items() if r.current},
             "parked": {u: r.parked for u, r in self._recorders.items() if r.parked},
         }
@@ -197,6 +201,7 @@ class TripLog:
     async def _async_backfill(self, uuid: str) -> None:
         """The first time: the drives Home Assistant's own history still has."""
         drives: list[dict[str, Any]] = []
+        samples: list[tuple[float, float, float, bool]] = []
         try:
             samples = await self._async_history(uuid)
             if samples:
@@ -209,9 +214,17 @@ class TripLog:
                     start, end = drive["points"][0][0], drive["points"][-1][0]
                     drive["speeds"] = [r for r in speeds if start - 60 <= r[0] <= end + 60]
         except Exception:  # noqa: BLE001 - new trips are recorded all the same
-            _LOGGER.exception("The earlier trips could not be worked out")
+            _LOGGER.exception("The earlier trips could not be worked out; trying again at the next start")
+            samples = []
+        if not samples:
+            # Not marked as done, so the next start looks again.
+            _LOGGER.warning("No history of the dashcam's positions was found, so no earlier trips")
+            self._trips.setdefault(uuid, [])
+            self._notify()
+            return
         drives = [d for d in drives if build_trip(d["points"], d["speeds"], self.limit)]
         _LOGGER.info("Found %s earlier trips in the history", len(drives))
+        self._filled.add(uuid)
         self._add(uuid, drives)
 
     async def _async_history(self, uuid: str) -> list[tuple[float, float, float, bool]]:
