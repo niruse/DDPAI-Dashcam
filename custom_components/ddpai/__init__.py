@@ -1,6 +1,12 @@
 """The DDPAI Dashcam integration."""
 from __future__ import annotations
 
+import hashlib
+import logging
+from pathlib import Path
+
+from homeassistant.components.frontend import add_extra_js_url
+from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME, Platform
 from homeassistant.core import HomeAssistant
@@ -14,7 +20,13 @@ from .coordinator import DdpaiCoordinator
 from .live import DdpaiLiveView, async_stop_all
 from .rtsp import DdpaiRtsp
 from .services import async_setup_services
+from .triplog import TripLog
 from .views import DdpaiMediaView
+
+_LOGGER = logging.getLogger(__name__)
+
+CARD_FILE = Path(__file__).parent / "www" / "car-trips-card.js"
+CARD_URL = f"/{DOMAIN}/{CARD_FILE.name}"
 
 PLATFORMS: list[Platform] = [
     Platform.BINARY_SENSOR,
@@ -35,6 +47,14 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Register the integration's actions."""
     async_setup_services(hass)
+    # The trips card: served and loaded on every dashboard, nothing to add.
+    try:
+        content = await hass.async_add_executor_job(CARD_FILE.read_bytes)
+        await hass.http.async_register_static_paths([StaticPathConfig(CARD_URL, str(CARD_FILE), True)])
+        # Browsers may keep the file; a changed file gets a new address.
+        add_extra_js_url(hass, f"{CARD_URL}?v={hashlib.sha256(content).hexdigest()[:10]}")
+    except Exception:  # noqa: BLE001 - the dashcam matters more than its card
+        _LOGGER.exception("The trips card could not be loaded")
     return True
 
 
@@ -58,9 +78,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: DdpaiConfigEntry) -> boo
 
     coordinator.rtsp = DdpaiRtsp(hass, entry, coordinator)
     coordinator.applied_options = dict(entry.options)
+    coordinator.trip_log = TripLog(hass, coordinator)
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     await coordinator.rtsp.async_setup()
+    try:
+        await coordinator.trip_log.async_start()
+    except Exception:  # noqa: BLE001 - the dashcam works without its trips
+        _LOGGER.exception("The trips could not be started")
     entry.async_on_unload(entry.add_update_listener(_async_reload_on_options))
     return True
 
@@ -79,6 +104,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: DdpaiConfigEntry) -> bo
     """Unload a config entry."""
     unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unloaded:
+        await entry.runtime_data.trip_log.async_stop()
         if entry.runtime_data.rtsp is not None:
             await entry.runtime_data.rtsp.async_shutdown()
         await async_stop_all(entry.runtime_data)

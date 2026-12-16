@@ -144,6 +144,8 @@ class DdpaiCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
         self.p2p_locks: dict[str, Any] = {}
         # The RTSP output for NVRs (rtsp.DdpaiRtsp), and the options it runs with.
         self.rtsp: Any = None
+        # The trips (triplog.TripLog).
+        self.trip_log: Any = None
         self.applied_options: dict[str, Any] = {}
         self._album_listed_at: dict[str, float] = {}
         self._sim_read_at: dict[str, float] = {}

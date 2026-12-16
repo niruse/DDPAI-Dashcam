@@ -22,7 +22,7 @@ import sys
 import tarfile
 from collections import deque
 from collections.abc import Callable
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import aiohttp
 from aiohttp import web
@@ -68,8 +68,8 @@ class LiveViewError(Exception):
     """Live view cannot start."""
 
 
-def keyframe_to_jpeg(access_unit: bytes) -> tuple[bytes, tuple[int, int]] | None:
-    """Decode one H.264 keyframe to JPEG (runs in an executor)."""
+def keyframe_to_image(access_unit: bytes) -> Any:
+    """Decode one H.264 keyframe to a PIL image (runs in an executor)."""
     import av
 
     codec = av.CodecContext.create("h264", "r")
@@ -82,10 +82,17 @@ def keyframe_to_jpeg(access_unit: bytes) -> tuple[bytes, tuple[int, int]] | None
         pass
     if not frames:
         return None
-    frame = frames[-1]
+    return frames[-1].to_image()
+
+
+def keyframe_to_jpeg(access_unit: bytes) -> tuple[bytes, tuple[int, int]] | None:
+    """Decode one H.264 keyframe to JPEG (runs in an executor)."""
+    image = keyframe_to_image(access_unit)
+    if image is None:
+        return None
     buffer = io.BytesIO()
-    frame.to_image().save(buffer, format="JPEG", quality=85)
-    return buffer.getvalue(), (frame.width, frame.height)
+    image.save(buffer, format="JPEG", quality=85)
+    return buffer.getvalue(), image.size
 
 
 TOKEN_PARAM = "token"

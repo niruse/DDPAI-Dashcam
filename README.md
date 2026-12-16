@@ -31,6 +31,10 @@ For every camera on the account that has a 4G link:
 | `device_tracker.<camera>` | Last position the camera reported |
 | `sensor.<camera>_state` | `driving`, `standby`, `parking`, `offline` |
 | `binary_sensor.<camera>_4g_link` | Whether the camera is online over 4G |
+| Dashboard card **Car Trips** | Trips, speed and the route on a map. Comes with the integration and loads by itself (see [The trips card](#the-trips-card)) |
+| `sensor.<camera>_speed` | The car's speed now, read from the stamp on the live video (see [Trips](#trips)) |
+| `sensor.<camera>_driven_today` / `_driven_this_week` | Kilometres; trips, driving time, top speed and the trip list in the attributes |
+| `sensor.<camera>_last_trip` / `_last_trip_top_speed` | When the last trip ended, with the trip in the attributes; its top speed |
 | `sensor.<camera>_last_event` / `_last_event_time` | Last power / collision / state change (recent list in attributes) |
 | `sensor.<camera>_last_parked_photo` | When the newest parked photo reached the cloud |
 | `image.<camera>_parked_photo_<lens>` | Newest parked photo of each lens |
@@ -213,6 +217,69 @@ watching a live camera in Home Assistant keeps the lens they chose.
 **Mobile data.** Live video runs over the dashcam's 4G at about 4 Mbit/s — roughly 1.8 GB an hour.
 *Always* means that for as long as the NVR is connected. go2rtc only pulls the stream while an RTSP
 client is connected, so with no NVR connected nothing reaches the dashcam.
+
+## Trips
+
+The DDPAI cloud gives no track and no speed, so the trips are put together in Home Assistant from
+two things that arrive anyway. Nothing extra is asked of the camera and no extra 4G data is used:
+
+- **The position**, about one a minute while the camera drives. It gives the distance, the time, the
+  average speed and the line on the map.
+- **The speed the camera writes on its picture** (`59.8mph`), read every 5 seconds from live video
+  that is already running, for example for an NVR while driving
+  ([RTSP for NVRs](#rtsp-for-nvrs), *Live video while driving*), and from the parked photos.
+
+What that means for the numbers:
+
+- A reading counts only when every character is clearly recognised, and as measured only when
+  another reading within 20 seconds agrees. On 2,457 pictures of a Z60 Pro, day and night, the reader
+  got none of the 19,656 date digits it could be checked on wrong, and read the speed on 2,235
+  of the 2,251 that showed one.
+- **Without live video there is little or no measured speed.** The top speed is then worked out from
+  distance and time, over at least two and a half minutes, and is marked as an estimate
+  (`top_speed_measured: false`, "≈" on the card). The real top speed was higher.
+- **Speeding** is a stretch of 10 seconds or more above one limit for all roads, 110 km/h unless
+  changed under **Configure → General** (*Trips: count as speeding above*). Only measured speed
+  counts, so a stretch outside the live video is not seen. `speed_known_min` says for how many
+  minutes of the trip the speed was known.
+- The line is straight between two positions, so it cuts corners. The start and the end are known to
+  within about a minute of driving.
+- A trip ends after two and a half minutes without driving. Moving less than 500 m is not a trip.
+- The stamp is read in miles per hour, on pictures of 1280x720 and 848x480: the only ones seen so
+  far. If yours shows another unit or size, trips still work, with estimated speeds.
+
+On the first start the trips of the last weeks are built from Home Assistant's own history, as far
+back as it goes. They are kept for 35 days, in Home Assistant only.
+
+The event `ddpai_trip_finished` is fired when a trip ends, with the trip as its data:
+
+```yaml
+triggers:
+  - trigger: event
+    event_type: ddpai_trip_finished
+conditions:
+  - "{{ trigger.event.data.speeding > 0 }}"
+```
+
+The action `ddpai.get_trip_route` returns the line of one trip. Give it the dashcam and the trip's
+`start` from the trip list; each point is time, latitude, longitude, speed (empty when not measured)
+and whether it was above the limit.
+
+### The trips card
+
+The card is installed with the integration and loads on every dashboard; there is no resource to
+add. After installing or updating, restart Home Assistant and reload the page. Then press edit,
+**Add card**, look for **Car Trips** and choose the *Driven this week* sensor. Or in YAML:
+
+```yaml
+type: custom:car-trips-card
+entity: sensor.my_dashcam_driven_this_week
+title: My car
+lang: en        # he, en or ru; without it, your Home Assistant language
+```
+
+It is the same card as in [Proof Plus](https://github.com/niruse/Proof-Plus-Dashcam). With both
+integrations installed one copy shows both cars, so keep both up to date.
 
 ## Geofences
 

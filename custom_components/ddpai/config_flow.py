@@ -46,6 +46,7 @@ from .const import (
     DEFAULT_PARKED_CAPTURE_MINUTES,
     CONF_SCAN_INTERVAL,
     CONF_TUTK_LICENSE_KEY,
+    CONF_TRIP_SPEED_LIMIT,
     CONF_RTSP_ALERT_MINUTES,
     CONF_RTSP_ALERTS,
     CONF_RTSP_ALTERNATE,
@@ -69,6 +70,7 @@ from .const import (
     RTSP_MODES,
     DEFAULT_COUNTRY,
     DEFAULT_SCAN_INTERVAL,
+    DEFAULT_TRIP_SPEED_LIMIT,
     DOMAIN,
     MIN_SCAN_INTERVAL,
 )
@@ -271,6 +273,9 @@ class DdpaiOptionsFlow(OptionsFlow):
             user_input[CONF_PARKED_CAPTURE_MINUTES] = int(
                 user_input.get(CONF_PARKED_CAPTURE_MINUTES, DEFAULT_PARKED_CAPTURE_MINUTES)
             )
+            user_input[CONF_TRIP_SPEED_LIMIT] = int(
+                user_input.get(CONF_TRIP_SPEED_LIMIT, DEFAULT_TRIP_SPEED_LIMIT)
+            )
             key = "".join(user_input.get(CONF_TUTK_LICENSE_KEY, "").split())
             # A blank field keeps the stored key (the form shows it masked).
             user_input[CONF_TUTK_LICENSE_KEY] = key or self.config_entry.options.get(CONF_TUTK_LICENSE_KEY, "")
@@ -309,6 +314,14 @@ class DdpaiOptionsFlow(OptionsFlow):
                         default=options.get(CONF_PARKED_CAPTURE_MINUTES, DEFAULT_PARKED_CAPTURE_MINUTES),
                     ): NumberSelector(
                         NumberSelectorConfig(min=1, max=60, step=1, unit_of_measurement="min", mode=NumberSelectorMode.BOX)
+                    ),
+                    vol.Required(
+                        CONF_TRIP_SPEED_LIMIT,
+                        default=options.get(CONF_TRIP_SPEED_LIMIT, DEFAULT_TRIP_SPEED_LIMIT),
+                    ): NumberSelector(
+                        NumberSelectorConfig(
+                            min=30, max=200, step=5, unit_of_measurement="km/h", mode=NumberSelectorMode.BOX
+                        )
                     ),
                     vol.Optional(
                         CONF_TUTK_LICENSE_KEY,

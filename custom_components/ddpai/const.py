@@ -142,3 +142,10 @@ DEFAULT_RTSP_DRIVING_GRACE: Final = 2
 # Options applied on the fly (no reload).
 RUNTIME_OPTIONS: Final = {CONF_RTSP_MODE}
 EVENT_DEVICE: Final = f"{DOMAIN}_device_event"
+
+# --- Trips ------------------------------------------------------------------
+# Driving faster than this (km/h) counts as speeding.
+CONF_TRIP_SPEED_LIMIT: Final = "trip_speed_limit"
+DEFAULT_TRIP_SPEED_LIMIT: Final = 110
+# Fired on the Home Assistant bus when a trip has ended.
+EVENT_TRIP: Final = f"{DOMAIN}_trip_finished"

@@ -8,6 +8,7 @@ import voluptuous as vol
 from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv, device_registry as dr
+from homeassistant.util import dt as dt_util
 
 from .api import DdpaiError
 from .const import DOMAIN, NO_POSITION, RTSP_MODE_TRIGGER
@@ -20,6 +21,8 @@ SERVICE_DELETE = "delete_geofence"
 SERVICE_RTSP_TRIGGER = "rtsp_trigger"
 SERVICE_RTSP_STOP = "rtsp_stop"
 SERVICE_READ_SETTINGS = "read_settings"
+SERVICE_TRIP_ROUTE = "get_trip_route"
+ATTR_START = "start"
 ATTR_MINUTES = "minutes"
 
 ATTR_DEVICE = "device_id"
@@ -76,9 +79,8 @@ def _camera(hass: HomeAssistant, device_id: str) -> tuple[DdpaiCoordinator, str]
     if device is None:
         raise ServiceValidationError(f"Unknown device {device_id}")
     uuid = next((i[1] for i in device.identifiers if i[0] == DOMAIN), None)
-    for entry_id in device.config_entries:
-        coordinator = hass.data.get(DOMAIN, {}).get(entry_id)
-        if coordinator is not None and uuid in (coordinator.data or {}):
+    for coordinator in hass.data.get(DOMAIN, {}).values():
+        if uuid in (coordinator.data or {}):
             return coordinator, uuid
     raise ServiceValidationError("That device is not a DDPAI 4G camera")
 
@@ -102,7 +104,23 @@ async def _result(coordinator: DdpaiCoordinator, uuid: str) -> ServiceResponse:
 
 
 def async_setup_services(hass: HomeAssistant) -> None:
-    """Register the geofence actions."""
+    """Register the integration's actions."""
+
+    async def trip_route(call: ServiceCall) -> ServiceResponse:
+        """The line of one trip, for a map."""
+        coordinator, uuid = _camera(hass, call.data[ATTR_DEVICE])
+        points = coordinator.trip_log.route(uuid, dt_util.as_timestamp(call.data[ATTR_START]))
+        if points is None:
+            raise ServiceValidationError("No trip of this dashcam began at that time")
+        return {"points": points}
+
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_TRIP_ROUTE,
+        trip_route,
+        schema=vol.Schema({vol.Required(ATTR_DEVICE): cv.string, vol.Required(ATTR_START): cv.datetime}),
+        supports_response=SupportsResponse.ONLY,
+    )
 
     async def add_fence(call: ServiceCall) -> ServiceResponse:
         coordinator, uuid = _camera(hass, call.data[ATTR_DEVICE])

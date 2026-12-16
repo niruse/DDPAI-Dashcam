@@ -52,14 +52,16 @@
           "enable_live_view": "4G live view cameras",
           "tutk_license_key": "TUTK SDK license key",
           "parked_capture": "Take parked photos ourselves",
-          "parked_capture_minutes": "Parked photo: capture every"
+          "parked_capture_minutes": "Parked photo: capture every",
+          "trip_speed_limit": "Trips: count as speeding above"
         },
         "data_description": {
           "scan_interval": "How often state and position are read from the cloud.",
           "enable_live_view": "Adds a live camera per lens. Watching wakes the camera and uses its 4G data; it stops 15 seconds after the last viewer leaves.",
           "tutk_license_key": "The ThroughTek SDK license key of the DDPAI app, needed by the P2P library to open a live session.",
           "parked_capture": "On: Home Assistant takes the parked photos — both cameras are captured every few minutes while driving (and once more when the car stops), and the last capture is the Parked photo. About 10 seconds of 4G data per capture. Off: only the photos the camera uploads to the cloud album (it does so only now and then).",
-          "parked_capture_minutes": "How often to capture while driving, when the option above is on."
+          "parked_capture_minutes": "How often to capture while driving, when the option above is on.",
+          "trip_speed_limit": "One limit for all roads. The speed is read from the stamp on the live video."
         }
       },
       "rtsp": {
@@ -236,6 +238,21 @@
       },
       "firmware": {
         "name": "Firmware"
+      },
+      "speed": {
+        "name": "Speed"
+      },
+      "last_trip": {
+        "name": "Last trip"
+      },
+      "last_trip_top_speed": {
+        "name": "Last trip top speed"
+      },
+      "distance_today": {
+        "name": "Driven today"
+      },
+      "distance_week": {
+        "name": "Driven this week"
       }
     },
     "switch": {
@@ -371,6 +388,20 @@
         "device_id": {
           "name": "Dashcam",
           "description": "The dashcam to read."
+        }
+      }
+    },
+    "get_trip_route": {
+      "name": "Get the route of a trip",
+      "description": "Returns the line of one trip for a map. It is made of the recorded positions, about one a minute.",
+      "fields": {
+        "device_id": {
+          "name": "Dashcam",
+          "description": "The dashcam that made the trip."
+        },
+        "start": {
+          "name": "Start",
+          "description": "When the trip began, as in the trip list of the 'Driven this week' sensor."
         }
       }
     }
