@@ -3,3 +3,11 @@ __pycache__/
 .session*
 custom_components/ddpai/libs/
 session.json
+
+# Ruflo local secrets and runtime data
+.env
+.env.local
+.env.*.local
+.claude-flow/data/
+.claude-flow/logs/
+.claude-flow/sessions/
