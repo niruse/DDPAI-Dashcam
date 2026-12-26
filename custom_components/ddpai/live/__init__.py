@@ -112,6 +112,17 @@ def live_token(hass: HomeAssistant) -> str:
     return data["token"]
 
 
+def ended_log(warned: str | None, reason: str) -> tuple[int, str]:
+    """How to log that a session ended with ``reason``: (level, reason to remember).
+
+    A camera that is simply offline ends every retry the same way, so only the
+    first end with a reason is a warning; the same reason again is debug.
+    ``warned`` is the reason last warned about, None when there is none or a
+    session has delivered video since.
+    """
+    return (logging.DEBUG if reason == warned else logging.WARNING), reason
+
+
 def live_path(entry_id: str, uuid: str, lens: str | None = None) -> str:
     """Path of a camera's live stream (append ?token=live_token() before handing it out).
 
@@ -251,6 +262,8 @@ class LiveStream:
         self._tasks: list[asyncio.Task] = []
         self.last_error: str | None = None
         self._stderr: deque[str] = deque(maxlen=20)
+        # The reason of the last "ended" warning, None once video arrived again.
+        self._warned_reason: str | None = None
         self._listeners: list[Callable[[], None]] = []
         # The lens the frames now arriving come from ("pending" until the
         # producer has named it), and the newest keyframe seen per lens.
@@ -430,6 +443,7 @@ class LiveStream:
                 pts = micros * 9 // 100
                 lens = self.current_lens
                 self.last_frame_at = time.monotonic()
+                self._warned_reason = None  # it works: the next failure is news
                 if keyframe and lens in LENSES:
                     self.last_keyframe[lens] = payload
                     self.last_keyframe_time[lens] = time.time()
@@ -459,7 +473,15 @@ class LiveStream:
             code = await proc.wait()
             if code:
                 self.last_error = self._stderr[-1] if self._stderr else f"exit code {code}"
-                _LOGGER.warning("Live view of %s ended: %s", self.uuid, " | ".join(self._stderr) or code)
+                level, self._warned_reason = ended_log(self._warned_reason, self.last_error)
+                if level == logging.WARNING:
+                    _LOGGER.warning(
+                        "Live view of %s ended: %s (repeats are logged at debug level)",
+                        self.uuid, self.last_error,
+                    )
+                    _LOGGER.debug("Live view of %s ended: %s", self.uuid, " | ".join(self._stderr) or code)
+                else:
+                    _LOGGER.debug("Live view of %s ended again: %s", self.uuid, self.last_error)
             if self._proc in (None, proc):
                 # Not when a newer session already took over: its viewers stay.
                 for queue in list(self._viewers):
