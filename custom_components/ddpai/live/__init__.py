@@ -112,6 +112,17 @@ def live_token(hass: HomeAssistant) -> str:
     return data["token"]
 
 
+def _token_ok(given: str, wanted: str) -> bool:
+    """Whether the token of a request is the process token, in constant time.
+
+    Compared as bytes: compare_digest() raises on a str with a non-ASCII
+    character, and the token comes straight from the query string.
+    """
+    return secrets.compare_digest(
+        given.encode("utf-8", "surrogatepass"), wanted.encode("utf-8", "surrogatepass")
+    )
+
+
 def live_path(entry_id: str, uuid: str, lens: str | None = None) -> str:
     """Path of a camera's live stream (append ?token=live_token() before handing it out).
 
@@ -582,7 +593,7 @@ class DdpaiLiveView(HomeAssistantView):
         self, request: web.Request, entry_id: str, uuid: str, lens: str | None = None
     ) -> web.StreamResponse:
         token = request.query.get(TOKEN_PARAM, "")
-        if not request.get(KEY_AUTHENTICATED) and not secrets.compare_digest(token, live_token(self.hass)):
+        if not request.get(KEY_AUTHENTICATED) and not _token_ok(token, live_token(self.hass)):
             return web.Response(status=401)
         coordinator = self.hass.data.get(DOMAIN, {}).get(entry_id)
         if coordinator is None or uuid not in (coordinator.data or {}):
