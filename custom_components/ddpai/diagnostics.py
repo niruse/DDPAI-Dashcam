@@ -4,43 +4,10 @@ from __future__ import annotations
 from typing import Any
 
 from homeassistant.components.diagnostics import async_redact_data
-from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import HomeAssistant
 
 from . import DdpaiConfigEntry
-
-TO_REDACT = {
-    CONF_PASSWORD,
-    CONF_USERNAME,
-    "username",
-    "bindUsername",
-    "bindNickname",
-    "wifiPwd",
-    "ssid",
-    "bssid",
-    "macAddr",
-    "bleMac",
-    "bluuid",
-    "iccid",
-    "simIccid",
-    "ipAddr",
-    "realNameLink",
-    "currLatitude",
-    "currLongitude",
-    "imageLatitude",
-    "imageLongitude",
-    "latitude",
-    "longitude",
-    "url",
-    "thumbUrl",
-    "imagePath",
-    "posteriorImagePath",
-    # remote-live fields the status reply carries; never used, never shown
-    "p2pUid",
-    "p2pSk",
-    "p2pBrand",
-    "p2pRegion",
-}
+from .diagnostics_data import TO_REDACT, device_sections
 
 
 async def async_get_config_entry_diagnostics(
@@ -54,6 +21,6 @@ async def async_get_config_entry_diagnostics(
         "options": async_redact_data(dict(entry.options), {"rtsp_username", "rtsp_password"}),
         "rtsp_login": coordinator.rtsp.login_summary if coordinator.rtsp is not None else None,
         "session_timeout": coordinator.client.session_timeout,
-        "cameras": async_redact_data(coordinator.data or {}, TO_REDACT),
-        "other_devices": async_redact_data(coordinator.other_devices, TO_REDACT),
+        # cameras are named camera_1 …; no position, fence, cloud id or serial goes out
+        **device_sections(coordinator.data, coordinator.other_devices),
     }
